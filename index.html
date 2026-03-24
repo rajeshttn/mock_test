@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MCQ Mock Test</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+
+    <!-- Login View -->
+    <div id="view-login" class="view">
+      <h1>Admin Login</h1>
+      <form id="login-form">
+        <div class="form-group">
+          <label for="username">Username</label>
+          <input type="text" id="username" name="username" required>
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" required>
+        </div>
+        <div id="login-error" class="error-message" role="alert"></div>
+        <button type="submit">Login</button>
+      </form>
+      <hr>
+      <button id="take-test-btn" type="button">Take Test</button>
+    </div>
+
+    <!-- Admin Panel View -->
+    <div id="view-admin" class="view">
+      <h1>Admin Panel</h1>
+      <button id="logout-btn" type="button">Logout</button>
+
+      <section>
+        <h2>Question Configuration</h2>
+        <label for="question-json">Paste Question JSON</label>
+        <textarea id="question-json" rows="12" placeholder='[{"question":"...","options":["A","B","C","D"],"answer":0}]'></textarea>
+        <div id="json-error" class="error-message" role="alert"></div>
+        <div id="json-success" class="success-message" role="status"></div>
+        <button id="save-questions-btn" type="button">Save Questions</button>
+      </section>
+
+      <section>
+        <h2>Time Limit</h2>
+        <label for="time-limit">Time limit (minutes, 1–180)</label>
+        <input type="number" id="time-limit" min="1" max="180" value="30">
+        <div id="time-limit-error" class="error-message" role="alert"></div>
+        <div id="time-limit-success" class="success-message" role="status"></div>
+        <button id="save-time-btn" type="button">Save Time Limit</button>
+      </section>
+    </div>
+
+    <!-- Test View -->
+    <div id="view-test" class="view">
+      <div id="timer-display" class="timer">00:00</div>
+      <h1>Mock Test</h1>
+      <div id="question-container"></div>
+      <div id="no-test-message" class="info-message" role="status">No test is currently available.</div>
+      <button id="submit-test-btn" type="button">Submit Test</button>
+    </div>
+
+    <!-- Results View -->
+    <div id="view-results" class="view">
+      <h1>Results</h1>
+      <div id="score-display"></div>
+      <div class="results-actions">
+        <button id="review-btn" type="button">Review Answers</button>
+        <button id="retry-btn" type="button">Retry Test</button>
+      </div>
+    </div>
+
+    <!-- Review View -->
+    <div id="view-review" class="view">
+      <h1>Answer Review</h1>
+      <div id="review-container"></div>
+      <button id="back-to-results-btn" type="button">Back to Results</button>
+    </div>
+
+    <!-- Storage Error Banner -->
+    <div id="storage-error" class="error-banner" role="alert" hidden>
+      Storage is not available. Data cannot be saved.
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
