@@ -9,6 +9,18 @@
 <body>
   <div id="app">
 
+    <!-- Home View -->
+    <div id="view-home" class="view">
+      <h1>MCQ Mock Test</h1>
+      <div id="home-instructions" class="instructions-box">
+        <p>No instructions have been provided yet.</p>
+      </div>
+      <div class="home-actions">
+        <button id="start-test-btn" type="button" disabled>Start Test</button>
+        <a href="#" id="go-to-login-link" class="admin-link">Admin Login</a>
+      </div>
+    </div>
+
     <!-- Login View -->
     <div id="view-login" class="view">
       <h1>Admin Login</h1>
@@ -24,8 +36,7 @@
         <div id="login-error" class="error-message" role="alert"></div>
         <button type="submit">Login</button>
       </form>
-      <hr>
-      <button id="take-test-btn" type="button">Take Test</button>
+      <a href="#" id="back-to-home-link" class="back-link">← Back to Home</a>
     </div>
 
     <!-- Admin Panel View -->
@@ -40,6 +51,15 @@
         <div id="json-error" class="error-message" role="alert"></div>
         <div id="json-success" class="success-message" role="status"></div>
         <button id="save-questions-btn" type="button">Save Questions</button>
+      </section>
+
+      <section>
+        <h2>Test Instructions</h2>
+        <label for="instructions-text">Instructions shown to test-takers before starting</label>
+        <textarea id="instructions-text" rows="8" placeholder="<h2>Test Instructions</h2><ul><li>You have 30 minutes</li><li>All questions are mandatory</li></ul>"></textarea>
+        <div id="instructions-error" class="error-message" role="alert"></div>
+        <div id="instructions-success" class="success-message" role="status"></div>
+        <button id="save-instructions-btn" type="button">Save Instructions</button>
       </section>
 
       <section>
@@ -65,17 +85,11 @@
     <div id="view-results" class="view">
       <h1>Results</h1>
       <div id="score-display"></div>
-      <div class="results-actions">
-        <button id="review-btn" type="button">Review Answers</button>
-        <button id="retry-btn" type="button">Retry Test</button>
-      </div>
-    </div>
-
-    <!-- Review View -->
-    <div id="view-review" class="view">
-      <h1>Answer Review</h1>
       <div id="review-container"></div>
-      <button id="back-to-results-btn" type="button">Back to Results</button>
+      <div class="results-actions">
+        <button id="retry-btn" type="button">Retry Test</button>
+        <a href="#" id="results-home-link">Back to Home</a>
+      </div>
     </div>
 
     <!-- Storage Error Banner -->

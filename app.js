@@ -8,7 +8,10 @@
 const Storage = {
   KEYS: {
     QUESTIONS: 'mcq_test_questions',
-    TIME_LIMIT: 'mcq_test_time_limit'
+    TIME_LIMIT: 'mcq_test_time_limit',
+    INSTRUCTIONS: 'mcq_test_instructions',
+    SESSION_ANSWERS: 'mcq_test_session_answers',
+    SESSION_REMAINING: 'mcq_test_session_remaining'
   },
 
   /**
@@ -79,6 +82,60 @@ const Storage = {
     } catch (e) {
       return false;
     }
+  },
+
+  saveInstructions(text) {
+    try {
+      localStorage.setItem(this.KEYS.INSTRUCTIONS, text);
+      return { success: true };
+    } catch (e) {
+      return { success: false, error: e.message };
+    }
+  },
+
+  getInstructions() {
+    try {
+      return localStorage.getItem(this.KEYS.INSTRUCTIONS) || '';
+    } catch (e) {
+      return '';
+    }
+  },
+
+  saveSessionAnswers(answers) {
+    try {
+      localStorage.setItem(this.KEYS.SESSION_ANSWERS, JSON.stringify(answers));
+    } catch (e) { /* ignore */ }
+  },
+
+  getSessionAnswers() {
+    try {
+      var data = localStorage.getItem(this.KEYS.SESSION_ANSWERS);
+      return data ? JSON.parse(data) : null;
+    } catch (e) {
+      return null;
+    }
+  },
+
+  saveSessionRemaining(seconds) {
+    try {
+      localStorage.setItem(this.KEYS.SESSION_REMAINING, JSON.stringify(seconds));
+    } catch (e) { /* ignore */ }
+  },
+
+  getSessionRemaining() {
+    try {
+      var data = localStorage.getItem(this.KEYS.SESSION_REMAINING);
+      return data !== null ? JSON.parse(data) : null;
+    } catch (e) {
+      return null;
+    }
+  },
+
+  clearSession() {
+    try {
+      localStorage.removeItem(this.KEYS.SESSION_ANSWERS);
+      localStorage.removeItem(this.KEYS.SESSION_REMAINING);
+    } catch (e) { /* ignore */ }
   }
 };
 
@@ -188,7 +245,7 @@ const Router = {
   /**
    * Navigate to a named view. Hides all view sections, shows the target.
    * Clears the timer interval when navigating away from the test page.
-   * @param {string} viewName - One of: 'login', 'admin', 'test', 'results', 'review'
+   * @param {string} viewName - One of: 'home', 'login', 'admin', 'test', 'results'
    */
   navigateTo(viewName) {
     // Stop timer when leaving the test view
@@ -253,7 +310,7 @@ const Auth = {
    */
   logout() {
     this._authenticated = false;
-    Router.navigateTo('login');
+    Router.navigateTo('home');
   },
 
   /**
@@ -336,6 +393,45 @@ const Admin = {
         }
 
         jsonSuccess.textContent = 'Successfully saved ' + result.questions.length + ' question(s).';
+
+        // Enable start button on home page
+        var startTestBtn = document.getElementById('start-test-btn');
+        if (startTestBtn) {
+          startTestBtn.disabled = false;
+        }
+      });
+    }
+
+    // Save instructions button
+    var saveInstructionsBtn = document.getElementById('save-instructions-btn');
+    if (saveInstructionsBtn) {
+      saveInstructionsBtn.addEventListener('click', function () {
+        var instructionsText = document.getElementById('instructions-text');
+        var instructionsError = document.getElementById('instructions-error');
+        var instructionsSuccess = document.getElementById('instructions-success');
+
+        instructionsError.textContent = '';
+        instructionsSuccess.textContent = '';
+
+        if (!Storage.isAvailable()) {
+          instructionsError.textContent = 'Storage is not available. Data cannot be saved.';
+          return;
+        }
+
+        var saveResult = Storage.saveInstructions(instructionsText.value);
+        if (!saveResult.success) {
+          instructionsError.textContent = 'Failed to save instructions: ' + saveResult.error;
+          return;
+        }
+
+        instructionsSuccess.textContent = 'Instructions saved.';
+
+        // Update home page instructions display
+        var homeInstructions = document.getElementById('home-instructions');
+        if (homeInstructions) {
+          var text = instructionsText.value;
+          homeInstructions.innerHTML = text || '<p>No instructions have been provided yet.</p>';
+        }
       });
     }
 
@@ -378,15 +474,6 @@ const Admin = {
     if (logoutBtn) {
       logoutBtn.addEventListener('click', function () {
         Auth.logout();
-      });
-    }
-
-    // Take test button (starts test and navigates to test view)
-    var takeTestBtn = document.getElementById('take-test-btn');
-    if (takeTestBtn) {
-      takeTestBtn.addEventListener('click', function () {
-        TestModule.startTest();
-        Router.navigateTo('test');
       });
     }
   }
@@ -478,7 +565,7 @@ const TestModule = {
    * and hides the submit button.
    * @param {Array<Question>} questions
    */
-  renderTest(questions) {
+  renderTest(questions, savedAnswers) {
     var container = document.getElementById('question-container');
     var noTestMsg = document.getElementById('no-test-message');
     var submitBtn = document.getElementById('submit-test-btn');
@@ -517,6 +604,11 @@ const TestModule = {
         radio.name = 'q' + i;
         radio.value = j;
 
+        // Restore saved answer
+        if (savedAnswers && savedAnswers[i] === j) {
+          radio.checked = true;
+        }
+
         label.appendChild(radio);
         label.appendChild(document.createTextNode(' ' + q.options[j]));
         block.appendChild(label);
@@ -524,6 +616,11 @@ const TestModule = {
 
       container.appendChild(block);
     }
+
+    // Persist answers on every radio change
+    container.addEventListener('change', function () {
+      Storage.saveSessionAnswers(TestModule.getAnswers());
+    });
   },
 
   /**
@@ -546,6 +643,7 @@ const TestModule = {
    */
   submitTest() {
     Timer.stop();
+    Storage.clearSession();
     var answers = this.getAnswers();
     var questions = Storage.getQuestions() || this.questions;
     var score = Results.calculateScore(questions, answers);
@@ -564,6 +662,7 @@ const TestModule = {
     for (var i = 0; i < radios.length; i++) {
       radios[i].checked = false;
     }
+    Storage.clearSession();
   },
 
   /**
@@ -571,9 +670,9 @@ const TestModule = {
    * The timer display is updated every second and a warning class is applied
    * when less than 60 seconds remain. Auto-submits when the timer expires.
    */
-  startTest() {
+  startTest(resumeSeconds, savedAnswers) {
     var questions = Storage.getQuestions() || [];
-    this.renderTest(questions);
+    this.renderTest(questions, savedAnswers || null);
 
     var timerDisplay = document.getElementById('timer-display');
 
@@ -583,13 +682,18 @@ const TestModule = {
       return;
     }
 
-    var timeLimitMinutes = Storage.getTimeLimit();
-    var durationSeconds = timeLimitMinutes * 60;
+    var durationSeconds;
+    if (typeof resumeSeconds === 'number' && resumeSeconds > 0) {
+      durationSeconds = resumeSeconds;
+    } else {
+      durationSeconds = Storage.getTimeLimit() * 60;
+    }
 
     Timer.start(
       durationSeconds,
       function (remaining) {
         timerDisplay.textContent = Timer.formatTime(remaining);
+        Storage.saveSessionRemaining(remaining);
         if (remaining < 60 && remaining > 0) {
           timerDisplay.classList.add('warning');
         } else {
@@ -619,27 +723,12 @@ const Results = {
    * Call once on page load.
    */
   init() {
-    var reviewBtn = document.getElementById('review-btn');
-    if (reviewBtn) {
-      reviewBtn.addEventListener('click', function () {
-        Results.renderReview(Results.lastQuestions, Results.lastAnswers);
-        Router.navigateTo('review');
-      });
-    }
-
     var retryBtn = document.getElementById('retry-btn');
     if (retryBtn) {
       retryBtn.addEventListener('click', function () {
         TestModule.resetAnswers();
         TestModule.startTest();
         Router.navigateTo('test');
-      });
-    }
-
-    var backBtn = document.getElementById('back-to-results-btn');
-    if (backBtn) {
-      backBtn.addEventListener('click', function () {
-        Router.navigateTo('results');
       });
     }
   },
@@ -673,6 +762,8 @@ const Results = {
   renderResults(score) {
     var scoreDisplay = document.getElementById('score-display');
     scoreDisplay.innerHTML = '<strong>' + score.correct + '/' + score.total + '</strong> (' + score.percentage + '%)';
+    // Render review inline below the score
+    this.renderReview(this.lastQuestions, this.lastAnswers);
   },
 
   /**
@@ -744,7 +835,6 @@ const Results = {
 
 // ── App Initialization ──────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', function () {
-  // Initialize module event listeners
   Admin.init();
   Results.init();
 
@@ -756,6 +846,85 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
-  // Set default view to login
-  Router.navigateTo('login');
+  // Wire start-test button on home page
+  var startTestBtn = document.getElementById('start-test-btn');
+  if (startTestBtn) {
+    startTestBtn.addEventListener('click', function () {
+      Storage.clearSession();
+      TestModule.startTest();
+      Router.navigateTo('test');
+    });
+  }
+
+  // Wire admin login link on home page
+  var goToLoginLink = document.getElementById('go-to-login-link');
+  if (goToLoginLink) {
+    goToLoginLink.addEventListener('click', function (e) {
+      e.preventDefault();
+      Router.navigateTo('login');
+    });
+  }
+
+  // Wire back-to-home link on login page
+  var backToHomeLink = document.getElementById('back-to-home-link');
+  if (backToHomeLink) {
+    backToHomeLink.addEventListener('click', function (e) {
+      e.preventDefault();
+      Router.navigateTo('home');
+    });
+  }
+
+  // Wire back-to-home link on results page
+  var resultsHomeLink = document.getElementById('results-home-link');
+  if (resultsHomeLink) {
+    resultsHomeLink.addEventListener('click', function (e) {
+      e.preventDefault();
+      Router.navigateTo('home');
+    });
+  }
+
+  // Load home page state: instructions + start button availability
+  var instructions = Storage.getInstructions();
+  var homeInstructions = document.getElementById('home-instructions');
+  if (instructions) {
+    homeInstructions.innerHTML = instructions;
+  }
+
+  var questions = Storage.getQuestions();
+  if (startTestBtn) {
+    if (questions && questions.length > 0) {
+      startTestBtn.disabled = false;
+    } else {
+      startTestBtn.disabled = true;
+    }
+  }
+
+  // Load saved instructions into admin textarea
+  var instructionsText = document.getElementById('instructions-text');
+  if (instructionsText && instructions) {
+    instructionsText.value = instructions;
+  }
+
+  // Load saved questions into admin textarea
+  var questionJson = document.getElementById('question-json');
+  if (questionJson && questions && questions.length > 0) {
+    questionJson.value = JSON.stringify(questions, null, 2);
+  }
+
+  // Load saved time limit into admin input
+  var timeLimitInput = document.getElementById('time-limit');
+  if (timeLimitInput) {
+    timeLimitInput.value = Storage.getTimeLimit();
+  }
+
+  // Set default view to home
+  Router.navigateTo('home');
+
+  // Restore active test session if one exists (e.g. after page refresh)
+  var sessionRemaining = Storage.getSessionRemaining();
+  var sessionAnswers = Storage.getSessionAnswers();
+  if (sessionRemaining !== null && sessionRemaining > 0) {
+    TestModule.startTest(sessionRemaining, sessionAnswers);
+    Router.navigateTo('test');
+  }
 });
