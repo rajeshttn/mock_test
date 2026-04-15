@@ -394,10 +394,14 @@ const Admin = {
 
         jsonSuccess.textContent = 'Successfully saved ' + result.questions.length + ' question(s).';
 
-        // Enable start button on home page
+        // Enable start buttons on home page
         var startTestBtn = document.getElementById('start-test-btn');
         if (startTestBtn) {
           startTestBtn.disabled = false;
+        }
+        var resetStartBtn = document.getElementById('reset-start-btn');
+        if (resetStartBtn) {
+          resetStartBtn.disabled = false;
         }
       });
     }
@@ -643,7 +647,6 @@ const TestModule = {
    */
   submitTest() {
     Timer.stop();
-    Storage.clearSession();
     var answers = this.getAnswers();
     var questions = Storage.getQuestions() || this.questions;
     var score = Results.calculateScore(questions, answers);
@@ -723,14 +726,6 @@ const Results = {
    * Call once on page load.
    */
   init() {
-    var retryBtn = document.getElementById('retry-btn');
-    if (retryBtn) {
-      retryBtn.addEventListener('click', function () {
-        TestModule.resetAnswers();
-        TestModule.startTest();
-        Router.navigateTo('test');
-      });
-    }
   },
 
   /**
@@ -846,10 +841,21 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
-  // Wire start-test button on home page
+  // Wire start-test button on home page (resumes with saved answers)
   var startTestBtn = document.getElementById('start-test-btn');
   if (startTestBtn) {
     startTestBtn.addEventListener('click', function () {
+      var sessionAnswers = Storage.getSessionAnswers();
+      var sessionRemaining = Storage.getSessionRemaining();
+      TestModule.startTest(sessionRemaining, sessionAnswers);
+      Router.navigateTo('test');
+    });
+  }
+
+  // Wire reset-and-start button on home page (clears session, starts fresh)
+  var resetStartBtn = document.getElementById('reset-start-btn');
+  if (resetStartBtn) {
+    resetStartBtn.addEventListener('click', function () {
       Storage.clearSession();
       TestModule.startTest();
       Router.navigateTo('test');
@@ -891,11 +897,14 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   var questions = Storage.getQuestions();
+  var resetStartBtn2 = document.getElementById('reset-start-btn');
   if (startTestBtn) {
     if (questions && questions.length > 0) {
       startTestBtn.disabled = false;
+      if (resetStartBtn2) resetStartBtn2.disabled = false;
     } else {
       startTestBtn.disabled = true;
+      if (resetStartBtn2) resetStartBtn2.disabled = true;
     }
   }
 
